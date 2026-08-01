@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Music AI</title>
+
+<style>
+body {
+    background: #000;
+    color: white;
+    font-family: 'Segoe UI';
+}
+
+.container {
+    display: flex;
+    gap: 30px;
+    padding: 20px 0;
+    align-items: flex-start;
+}
+
+.left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.right {
+    flex: 1;
+}
+
+
+.media, .video-box iframe, .video-fallback {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+    border-radius: 15px;
+    border: 2px solid white;
+}
+
+.lyric-line {
+    opacity: 0.4;
+    transition: 0.3s;
+    text-align: center;
+    padding: 10px 20px;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.lyric-line.active {
+    opacity: 1;
+    color: white;
+    font-weight: bold;
+}
+
+
+.lyrics-box {
+    background: #111;
+    border-radius: 12px;
+    padding: 20px;
+    height: 80vh;
+    overflow-y: auto;
+    box-shadow: inset 0 0 20px rgba(255,255,255,0.08);
+}
+
+
+.video-box {
+    position: relative;
+    width: 100%;
+    height: 300px;   /* 🔥 SAME as image */
+    cursor: pointer;
+}
+
+
+.video-fallback {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    cursor: pointer;
+}
+
+.video-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 15px;
+    border: 2px solid white;
+}
+
+.play-btn {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 50px;
+    background: rgba(0,0,0,0.6);
+    padding: 12px 20px;
+    border-radius: 50%;
+}
+
+audio {
+    width: 100%;
+}
+
+.latency {
+    font-size: 12px;
+    color: #1DB954;
+}
+.song-title {
+    width: 100%;
+    padding: 15px 0;   
+    background: linear-gradient(to right, #111, #000);
+    border-bottom: 1px solid #222;
+
+    font-size: 24px;
+    font-weight: bold;
+}
+.page {
+    padding: 0 20px;   
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎵 Multimodal Music Search</h2>
+
+<input id="query" placeholder="Search..." style="width:60%">
+<button onclick="search()">Search</button>
+
+<div id="app"></div>
+
+<script>
+
+async function search() {
+    const q = document.getElementById("query").value
+    const res = await fetch(`/search?query=${q}`)
+    const data = await res.json()
+    render(data)
+}
+
+function render(data) {
+
+    const app = document.getElementById("app")
+
+    
+    let videoHTML = ""
+
+    if (data.video) {
+        videoHTML = `
+        <div class="video-box" onclick="openYT('${data.video}')">
+            <img src="https://img.youtube.com/vi/${data.video}/hqdefault.jpg"/>
+            <div class="play-btn">▶</div>
+        </div>
+    `
+}
+    app.innerHTML = `
+    <div class="page">
+
+        <h2 class="song-title">${data.song}</h2>
+
+        <div class="container">
+
+            <div class="left">
+                <img src="${data.image}" class="media"/>
+
+                ${videoHTML}
+
+                <audio controls autoplay id="audioPlayer" src="${data.audio}"></audio>
+
+                <div class="latency">
+                    Total: ${data.latency.total.toFixed(3)}s <br>
+                    Lyrics: ${data.latency.lyrics.toFixed(3)}s |
+                    Image: ${data.latency.image.toFixed(3)}s |
+                    Audio: ${data.latency.audio.toFixed(3)}s |
+                    Video: ${data.latency.video.toFixed(3)}s
+                </div>
+            </div>
+
+            <div class="right">
+                <div class="lyrics-box" id="lyrics"></div>
+            </div>
+
+        </div>
+
+    </div>
+    `
+
+    setupLyrics(data.lyrics)
+    handleVideoFallback()
+}
+
+function openYT(id) {
+    window.open(`https://www.youtube.com/watch?v=${id}`, "_blank")
+}
+
+/* 🔥 FORCE fallback if embed blocked */
+function handleVideoFallback() {
+    const iframe = document.querySelector(".video-box iframe")
+    const fallback = document.querySelector(".video-fallback")
+
+    if (!iframe || !fallback) return
+
+    setTimeout(() => {
+        fallback.style.display = "block"
+    }, 1500)
+}
+
+function setupLyrics(lyrics) {
+
+    const container = document.getElementById("lyrics")
+
+    container.innerHTML = lyrics.map((l, i) =>
+        `<div class="lyric-line" id="l${i}">${l.text}</div>`
+    ).join("")
+
+    const audio = document.querySelector("audio")
+
+    audio.ontimeupdate = () => {
+        let idx = lyrics.findIndex((l, i) =>
+            audio.currentTime >= l.start &&
+            (!lyrics[i+1] || audio.currentTime < lyrics[i+1].start)
+        )
+
+        document.querySelectorAll(".lyric-line").forEach(e => e.classList.remove("active"))
+
+        if(idx !== -1) {
+            document.getElementById(`l${idx}`).classList.add("active")
+        }
+    }
+}
+
+</script>
+</body>
+</html>

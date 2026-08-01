@@ -1,0 +1,6 @@
+dataset/audio/
+dataset/images/
+dataset/videos/
+*.mp3
+*.webp
+*.wav
